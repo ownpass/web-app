@@ -13,4 +13,7 @@ RUN npm run build
 
 FROM nginx:alpine AS prod
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# The image of nginx fills in the variables of this template when it starts. Where the API is: change it when "api" is
+# also the name of another container on a network that this one shares.
+ENV API_UPSTREAM=api:8080
+COPY nginx.conf.template /etc/nginx/templates/default.conf.template

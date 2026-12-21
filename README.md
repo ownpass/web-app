@@ -9,6 +9,9 @@ screens it shares with the Chrome extension.
 You do not need this repository to run OwnPass. The image `ghcr.io/ownpass/web-app` is published from here, and the
 server setup is described in [INSTALL.md](https://github.com/ownpass/ownpass/blob/master/INSTALL.md).
 
+The image serves the app and passes `/v1/` on to the API, at `api:8080`. If another container on a shared network is also
+called `api`, set `API_UPSTREAM` to the host and port of yours, such as `API_UPSTREAM=ownpass-api:8080`.
+
 ## Develop
 
 Everything runs in Docker. The app needs a server: start the API from `ownpass/api-server`, or use the compose files of the
