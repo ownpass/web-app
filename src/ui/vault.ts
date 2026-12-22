@@ -642,7 +642,7 @@ export class OpVault extends LitElement {
         if (f.otp) {
             content = html`<op-otp .value=${value}></op-otp>`;
         } else if (f.secret) {
-            content = html`${f.type === 'textarea' ? (shown ? value : dots) : html`<op-password .value=${value} ?shown=${shown}></op-password>`}${rating === 'Strong' ? nothing : html` <op-badge variant=${rating === 'Weak' ? 'weak' : 'fair'}>${rating}</op-badge>`}`;
+            content = html`${f.type === 'textarea' ? (shown ? value : dots) : html`<op-password .value=${value} .shown=${shown}></op-password>`}${rating === 'Strong' ? nothing : html` <op-badge variant=${rating === 'Weak' ? 'weak' : 'fair'}>${rating}</op-badge>`}`;
             menu = html`<op-menu slot="tools" label=${`More actions for ${f.label}`}><button type="button" @click=${() => { this.revealed = shown ? '' : `${item.id}:${f.name}`; }}>${shown ? 'Hide' : 'Show'}</button></op-menu>`;
         } else if (f.open) {
             menu = html`<op-menu slot="tools" label=${`More actions for ${f.label}`}><button type="button" @click=${() => this.openField(item, f)}>Open site</button></op-menu>`;
