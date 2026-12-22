@@ -3,9 +3,12 @@ import { ApiError } from '@ownpass/web-core/api/client';
 import { daysUntil, expiryText, strength } from '@ownpass/web-core/vault/display';
 import { safeUrl, typeById, type ItemField, type ItemType } from '@ownpass/web-core/vault/itemTypes';
 import { parseTotp, totpCode } from '@ownpass/web-core/vault/totp';
+import { api } from '@ownpass/web-core/ui/context';
 import { itemInput, OTP_HINT } from '@ownpass/web-core/ui/itemInput';
 import { matchType, POPULAR } from '@ownpass/web-core/vault/typeHints';
+import { siteIcon } from '@ownpass/web-core/ui/siteIcon';
 import { typeIcon } from '@ownpass/web-core/ui/typeIcons';
+import { SiteIcons } from '@ownpass/web-core/vault/icons';
 import type { GroupMeta, Groups, Pending, ReconcileReport } from '@ownpass/web-core/vault/groups';
 import { PinChangedError, fingerprintOf, type PinState } from '@ownpass/web-core/vault/pins';
 import type { Person, Sharing } from '@ownpass/web-core/vault/sharing';
@@ -25,6 +28,9 @@ import './applications';
 import './devices';
 import '@ownpass/web-core/ui/generator';
 import './groups';
+import './emergency';
+import { longDate } from '@ownpass/web-core/ui/common';
+import type { Emergency, Grant } from '@ownpass/web-core/vault/emergency';
 import './profile';
 import './types';
 
@@ -39,7 +45,7 @@ const stateText: Record<PinState, string> = {
 
 
 interface Route {
-    page: 'items' | 'new' | 'edit' | 'share' | 'profile' | 'devices' | 'applications' | 'accounts' | 'invite' | 'types' | 'generator' | 'groups';
+    page: 'items' | 'new' | 'edit' | 'share' | 'profile' | 'devices' | 'applications' | 'accounts' | 'invite' | 'types' | 'generator' | 'groups' | 'emergency';
     id?: string;
     extra?: string;
 }
@@ -50,9 +56,12 @@ export class OpVault extends LitElement {
         vault: { attribute: false }, sharing: { attribute: false }, people: { state: true }, ownFingerprint: { state: true }, blockedView: { state: true }, shareQuery: { state: true }, tick: { state: true }, route: { state: true }, filter: { state: true }, search: { state: true },
         revealed: { state: true }, notices: { state: true }, busy: { state: true }, formError: { state: true }, typeSearch: { state: true },
         groups: { attribute: false }, itemMeta: { state: true }, pending: { state: true },
+        emergency: { attribute: false }, requests: { state: true },
     };
 
     declare vault: Vault;
+    /** Lives as long as this screen, which is gone after locking. */
+    private readonly icons = new SiteIcons(api);
     declare sharing: Sharing;
     declare people: { recipients: (Person & { access: 'view' | 'edit' })[]; results: Person[] };
     declare ownFingerprint: string;
@@ -68,6 +77,9 @@ export class OpVault extends LitElement {
     declare formError: string;
     declare typeSearch: string;
     declare groups: Groups;
+    declare emergency: Emergency;
+    /** Contacts who asked for access to this vault, or have it. */
+    declare requests: Grant[];
     /** The groups of the item on screen, once decrypted. */
     declare itemMeta: (GroupMeta & { itemId: string }) | null;
     declare pending: Pending[];
@@ -93,6 +105,7 @@ export class OpVault extends LitElement {
         this.shareQuery = '';
         this.itemMeta = null;
         this.pending = [];
+        this.requests = [];
     }
 
     createRenderRoot(): this {
@@ -111,13 +124,16 @@ export class OpVault extends LitElement {
         this.timer = window.setInterval(() => void this.refresh(), 60_000);
         window.addEventListener('focus', this.onFocus);
         window.addEventListener('ownpass-account', this.onAccount);
+        window.addEventListener('ownpass-emergency', this.onEmergency);
         document.addEventListener('keydown', this.onKey);
+        this.onEmergency();
     }
 
     disconnectedCallback(): void {
         window.removeEventListener('hashchange', this.onHash);
         window.removeEventListener('focus', this.onFocus);
         window.removeEventListener('ownpass-account', this.onAccount);
+        window.removeEventListener('ownpass-emergency', this.onEmergency);
         document.removeEventListener('keydown', this.onKey);
         document.removeEventListener('click', this.closeMenus);
         window.clearInterval(this.timer);
@@ -159,9 +175,14 @@ export class OpVault extends LitElement {
 
     private onFocus = (): void => { void this.refresh(); };
 
+    /** A request has to be seen in time to refuse it. A server without emergency access has none. */
+    private onEmergency = (): void => {
+        void this.emergency.list().then(({ granted }) => { this.requests = granted.filter((g) => g.status !== 'ready'); }, () => undefined);
+    };
+
     private onHash = (): void => {
         const [page, id, extra] = location.hash.replace(/^#\//, '').split('?')[0]?.split('/') ?? [];
-        const known = ['new', 'edit', 'share', 'profile', 'devices', 'applications', 'accounts', 'invite', 'types', 'generator', 'groups'];
+        const known = ['new', 'edit', 'share', 'profile', 'devices', 'applications', 'accounts', 'invite', 'types', 'generator', 'groups', 'emergency'];
         const admin = ['applications', 'accounts', 'invite', 'types'];
         const allowed = page !== undefined && known.includes(page) && (this.vault.isAdmin || !admin.includes(page));
         this.route = allowed ? { page: page as Route['page'], id, extra } : { page: 'items', id };
@@ -189,6 +210,7 @@ export class OpVault extends LitElement {
             if (!(e instanceof ApiError)) this.notices = ['Could not reach the server. What you see may be out of date.'];
         }
         void this.updateBlocked();
+        this.onEmergency();
         await this.reconcile();
         this.tick++;
     }
@@ -467,6 +489,9 @@ export class OpVault extends LitElement {
             ${this.pending.map((p) => html`<op-notice slot="banner" band><strong>${this.sharing.nameOf(p.accountId) ?? 'Someone'} was added to ${p.groupName}.</strong>
                 ${p.items.length === 1 ? 'One of your items is' : `${p.items.length} of your items are`} in this group. Share with them too?
                 <op-button slot="action" variant="quiet" size="small" @click=${() => void this.acceptPending(p)}>Share</op-button></op-notice>`)}
+            ${this.requests.map((g) => html`<op-notice slot="banner" band><strong>${g.status === 'released' ? `${g.contact.name} can read your passwords.` : `${g.contact.name} asked for access to your passwords.`}</strong>
+                ${g.status === 'released' ? 'You can still take the access back.' : `They get it on ${longDate(g.availableAt ?? '')} unless you refuse.`}
+                <op-button slot="action" variant="quiet" size="small" href="#/emergency">Review</op-button></op-notice>`)}
             ${this.notices.length ? html`<op-notice slot="banner" band>${this.notices.join(' ')}<op-button slot="action" variant="quiet" size="small" @click=${() => { this.notices = []; }}>Dismiss</op-button></op-notice>` : nothing}
             ${this.renderAccountStrip()}${this.renderPage()}
         </op-app-shell>
@@ -482,6 +507,7 @@ export class OpVault extends LitElement {
             case 'devices': return html`<op-devices></op-devices>`;
             case 'generator': return html`<op-generator></op-generator>`;
             case 'groups': return html`<op-groups .groups=${this.groups} .sharing=${this.sharing} .vault=${this.vault} .groupId=${this.route.id ?? ''} .onChanged=${(r: ReconcileReport) => this.applyReport(r)}></op-groups>`;
+            case 'emergency': return html`<op-emergency .emergency=${this.emergency} .sharing=${this.sharing} .vault=${this.vault} .grantId=${this.route.id ?? ''}></op-emergency>`;
             case 'applications': return html`<op-applications></op-applications>`;
             case 'accounts': return html`<op-accounts view="list"></op-accounts>`;
             case 'invite': return html`<op-accounts view="invite"></op-accounts>`;
@@ -505,7 +531,7 @@ export class OpVault extends LitElement {
             <div slot="nav" class="who-area">
             <button type="button" class="who" popovertarget="account"><span class="avatar" aria-hidden="true">${name.charAt(0)}</span><span>${name}</span></button>
             <div id="account" class="account" popover>
-                ${[['profile', 'Profile'], ['groups', 'Groups'], ['devices', 'Devices'], ...(this.vault.isAdmin ? [['types', 'Item types'], ['applications', 'Applications'], ['accounts', 'Accounts']] : [])].map(([route, label]) =>
+                ${[['profile', 'Profile'], ['groups', 'Groups'], ['emergency', 'Emergency access'], ['devices', 'Devices'], ...(this.vault.isAdmin ? [['types', 'Item types'], ['applications', 'Applications'], ['accounts', 'Accounts']] : [])].map(([route, label]) =>
                     html`<a href=${`#/${route}`} ?aria-current=${this.route.page === route ? 'page' : false} @click=${() => (this.querySelector('#account') as HTMLElement | null)?.hidePopover()}>${label}</a>`)}
                 <button type="button" @click=${() => this.onLock()}>Lock</button>
                 <button type="button" @click=${() => this.onLogout()}>Log out</button></div></div>`;
@@ -544,7 +570,7 @@ export class OpVault extends LitElement {
         const warning = this.weak(item) ? 'Weak password' : expiry?.text ?? '';
 
         return html`<op-entry-card entryId=${item.id} heading=${item.name} detail=${[this.subtitle(item), shared].filter(Boolean).join(' \u00b7 ')} type=${warning} ?selected=${current}
-            @op-select=${() => { location.hash = `#/items/${item.id}`; }}><span slot="icon">${typeIcon(item.type)}</span></op-entry-card>`;
+            @op-select=${() => { location.hash = `#/items/${item.id}`; }}><span slot="icon">${siteIcon(item.type, this.icons.load(item.fields.url ?? ''))}</span></op-entry-card>`;
     }
 
     private renderDetail(item: Item): TemplateResult {

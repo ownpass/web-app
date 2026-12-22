@@ -24,7 +24,7 @@ const profile = (section: ProfileSection, label: string = PROFILE_SECTIONS[secti
 export function accountMenu(admin: boolean): { title: string; pages: AccountPage[] }[] {
     const own = [
         profile('details'), profile('password'), profile('recovery'), profile('totp', 'Two-factor'), profile('key'),
-        { path: 'groups', label: 'Groups' }, { path: 'devices', label: 'Devices' }, profile('import'), profile('export', 'Export data'),
+        { path: 'groups', label: 'Groups' }, { path: 'emergency', label: 'Emergency access' }, { path: 'devices', label: 'Devices' }, profile('import'), profile('export', 'Export data'),
     ];
     const administration = [{ path: 'types', label: 'Item types' }, { path: 'applications', label: 'Applications' }, { path: 'accounts', label: 'Accounts' }];
 
@@ -36,5 +36,5 @@ export function accountPath(page: string, id?: string): string | null {
     if (page === 'profile') return id && id !== 'details' && Object.hasOwn(PROFILE_SECTIONS, id) ? `profile/${id}` : 'profile';
     if (page === 'invite') return 'accounts';
 
-    return ['groups', 'devices', 'types', 'applications', 'accounts'].includes(page) ? page : null;
+    return ['groups', 'emergency', 'devices', 'types', 'applications', 'accounts'].includes(page) ? page : null;
 }

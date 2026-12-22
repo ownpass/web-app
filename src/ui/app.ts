@@ -1,5 +1,6 @@
 import { html, LitElement, type TemplateResult } from 'lit';
 import type { Unlocked } from '@ownpass/web-core/auth/login';
+import { Emergency } from '@ownpass/web-core/vault/emergency';
 import { Groups, LocalAcceptStore } from '@ownpass/web-core/vault/groups';
 import { LocalPinStore, Pins } from '@ownpass/web-core/vault/pins';
 import { Sharing } from '@ownpass/web-core/vault/sharing';
@@ -18,11 +19,14 @@ const AUTO_LOCK_MS = 15 * 60 * 1000;
 
 /** The root element: the screens before login, and the signed in application after it. */
 export class OpApp extends LitElement {
-    static properties = { vault: { state: true }, sharing: { state: true }, groups: { state: true }, locked: { state: true }, loading: { state: true }, failure: { state: true } };
+    static properties = { vault: { state: true }, sharing: { state: true }, groups: { state: true }, emergency: { state: true }, locked: { state: true }, loading: { state: true }, failure: { state: true } };
 
     declare vault: Vault | null;
     declare sharing: Sharing | null;
     declare groups: Groups | null;
+    declare emergency: Emergency | null;
+    /** The page a mail linked to, shown after logging in. */
+    private wanted = '';
     declare locked: Account | null;
     declare loading: boolean;
     declare failure: string;
@@ -33,6 +37,7 @@ export class OpApp extends LitElement {
         this.vault = null;
         this.sharing = null;
         this.groups = null;
+        this.emergency = null;
         this.locked = null;
         this.loading = false;
         this.failure = '';
@@ -48,6 +53,7 @@ export class OpApp extends LitElement {
         if (location.pathname === '/register') {
             history.replaceState(null, '', `/#/register${location.search}`);
         }
+        if (location.hash === '#/emergency') this.wanted = location.hash;
         api.onSessionLost = () => this.signOut('Your session ended. Log in again.');
         for (const event of ['pointerdown', 'keydown']) window.addEventListener(event, this.touch, { passive: true });
     }
@@ -79,9 +85,11 @@ export class OpApp extends LitElement {
         }
         this.sharing = sharing;
         this.groups = new Groups(vault, sharing, unlocked.secretKey, new LocalAcceptStore(unlocked.account.id));
+        this.emergency = new Emergency(api, unlocked, vault.pins);
         this.vault = vault;
         this.loading = false;
-        location.hash = '#/items';
+        location.hash = this.wanted || '#/items';
+        this.wanted = '';
         this.touch();
     }
 
@@ -95,6 +103,7 @@ export class OpApp extends LitElement {
         this.vault = null;
         this.sharing = null;
         this.groups = null;
+        this.emergency = null;
         this.locked = account;
         if (message) toast(message);
     }
@@ -107,6 +116,7 @@ export class OpApp extends LitElement {
         this.vault = null;
         this.sharing = null;
         this.groups = null;
+        this.emergency = null;
         this.locked = null;
         api.setSession(null);
         location.hash = '#/login';
@@ -129,11 +139,11 @@ export class OpApp extends LitElement {
         if (this.locked !== null && this.vault === null) {
             return html`<op-unlock .account=${this.locked} .onUnlocked=${(u: Unlocked) => { this.locked = null; void this.signedIn(u); }} .onLogout=${() => void this.logout()}></op-unlock>`;
         }
-        if (this.vault === null || this.sharing === null || this.groups === null) {
+        if (this.vault === null || this.sharing === null || this.groups === null || this.emergency === null) {
             return html`<op-auth .onSignedIn=${(u: Unlocked) => void this.signedIn(u)}></op-auth>`;
         }
 
-        return html`${this.failure ? html`<op-notice variant="error" band>${this.failure}</op-notice>` : ''}<op-vault .vault=${this.vault} .sharing=${this.sharing} .groups=${this.groups} .onLock=${() => this.lock()} .onLogout=${() => void this.logout()}></op-vault>`;
+        return html`${this.failure ? html`<op-notice variant="error" band>${this.failure}</op-notice>` : ''}<op-vault .vault=${this.vault} .sharing=${this.sharing} .groups=${this.groups} .emergency=${this.emergency} .onLock=${() => this.lock()} .onLogout=${() => void this.logout()}></op-vault>`;
     }
 }
 
