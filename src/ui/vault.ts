@@ -20,6 +20,7 @@ import { confirmDialog } from './confirm';
 import { toast } from '@ownpass/web-core/ui/toast';
 import '@ownpass/design-system';
 import './otp';
+import { isTyping } from './typing';
 import './palette';
 import { SHORTCUT, type OpPalette } from './palette';
 import { accountMenu, accountPath } from './accountPages';
@@ -142,10 +143,8 @@ export class OpVault extends LitElement {
 
     /** Ctrl K, or / outside a field, opens the command palette. */
     private onKey = (event: KeyboardEvent): void => {
-        const target = event.target as Element;
-        const typing = target.matches?.('input, textarea, select') === true;
         const chord = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
-        if (chord || (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey)) {
+        if (chord || (event.key === '/' && !isTyping(event) && !event.ctrlKey && !event.metaKey)) {
             event.preventDefault();
             this.querySelector<OpPalette>('op-palette')?.toggle();
             return;
@@ -586,7 +585,9 @@ export class OpVault extends LitElement {
                 ${this.mine(item) ? html`<a href=${`#/share/${item.id}`}>Share</a>` : nothing}
                 <button type="button" danger @click=${() => void this.deleteItem(item)}>${this.mine(item) ? 'Delete' : 'Remove from my list'}</button></op-menu></op-page-head>
             ${this.renderBarcodes(item, type)}
-            <div class="rows">${type.fields.map((f) => this.renderField(item, f))}${unknown.map((name) => this.renderField(item, { name, label: name }))}</div>
+            <div class="rows">${type.fields.map((f) => this.renderField(item, f))}${unknown.map((name) => this.renderField(item, name === 'otp'
+                // Logins used to hold a one-time code. A saved one is still a setup key, not plain text.
+                ? { name, label: 'One-time code', secret: true, otp: true } : { name, label: name }))}</div>
             <section class="meta" aria-label="About this item"><h3>About this item</h3><dl>
                 ${this.mine(item)
                     ? html`<div><dt>Shared with</dt><dd>${item.shares.length ? item.shares.map((sh) => html`${this.sharing.nameOf(sh.recipientId) ?? 'Someone'} <span class="muted">${sh.access === 'edit' ? 'can edit' : 'can view'}</span><br>`) : html`<span class="muted">Only you</span>`}</dd>
