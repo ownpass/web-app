@@ -6,6 +6,23 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+### Changed
+
+- A login starts with the website, then the username and the password.
+- Imports make a separate Authenticator item for a one-time code.
+- The three-dot menu buttons are smaller and have no border.
+
+### Removed
+
+- The one-time code field of a login. A code saved there before stays, masked, but cannot be edited.
+
+### Fixed
+
+- The items in the three-dot menus have their spacing again.
+- Typing "/" in a field, as in a web address, no longer opens the command palette.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
@@ -34,7 +51,8 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 - The Angular app is replaced with a new web app.
 
-[Unreleased]: https://github.com/ownpass/web-app/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ownpass/web-app/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ownpass/web-app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ownpass/web-app/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/ownpass/web-app/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ownpass/web-app/compare/v0.1.0...v0.1.1
