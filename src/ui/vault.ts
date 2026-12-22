@@ -633,7 +633,7 @@ export class OpVault extends LitElement {
 
         const managed = this.itemMeta?.itemId === item.id ? this.itemMeta.auto : {};
 
-        return html`<div class="page"><op-page-head flush heading=${`Share ${item.name}`}><op-button slot="action" variant="quiet" href=${`#/items/${item.id}`}>Done</op-button></op-page-head>
+        return html`<div class="page"><op-page-head heading=${`Share ${item.name}`}><op-button slot="action" variant="quiet" href=${`#/items/${item.id}`}>Done</op-button></op-page-head>
             <p class="muted">Sharing gives a person the key to this item. It is wrapped for them on this device, so the server never sees it. Compare the fingerprints below with the person, in person or by phone, to be sure nobody swapped a key.</p>
             <p style="margin-top: 12px;">Your own fingerprint: <span class="secret">${this.ownFingerprint}</span></p>
             ${this.formError ? html`<op-notice variant="error">${this.formError}</op-notice>` : nothing}
@@ -705,7 +705,7 @@ export class OpVault extends LitElement {
             body = html`${group('Most used', recent)}${group('Popular', popular)}${group('More types', this.types.filter((t) => !shown.has(t.id)).sort(byLabel))}`;
         }
 
-        return html`<div class="page"><op-page-head heading="Add item" flush>What kind of item is it? Search by what you know it as, such as website, router or passport.</op-page-head>
+        return html`<div class="page"><op-page-head heading="Add item">What kind of item is it? Search by what you know it as, such as website, router or passport.</op-page-head>
             <div class="template-search"><op-input search type="search" label="Search types" placeholder="Search types" autocomplete="off" autofocus .value=${this.typeSearch}
                 @op-input=${(e: CustomEvent<{ value: string }>) => { this.typeSearch = e.detail.value; }}
                 @keydown=${(e: KeyboardEvent) => {
@@ -736,7 +736,7 @@ export class OpVault extends LitElement {
     private renderForm(type: ItemType, item: Item | null): TemplateResult {
         const values = item?.fields ?? {};
 
-        return html`<div class="page"><op-page-head flush heading=${item ? `Edit ${/^Wi-Fi/.test(type.label) ? type.label : type.label.toLowerCase()}` : 'Add item'}></op-page-head>
+        return html`<div class="page"><op-page-head heading=${item ? `Edit ${/^Wi-Fi/.test(type.label) ? type.label : type.label.toLowerCase()}` : 'Add item'}></op-page-head>
             <form class="item-form" @submit=${(e: Event) => void this.save(e, type, item)}>
                 ${item ? nothing : html`<div class="kind"><span>Type</span><op-badge>${type.label}</op-badge> <a href="#/new">Change</a></div>`}
                 <op-input name="title" label="Name" required maxlength="200" .value=${item?.name ?? ''}></op-input>
