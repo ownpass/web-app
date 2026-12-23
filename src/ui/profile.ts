@@ -210,10 +210,13 @@ export class OpProfile extends LightElement {
                 ${this.failure('details')}<div class="actions"><op-button type="submit" ?disabled=${this.busy === 'details'}>Save details</op-button></div></form>`;
 
             case 'password': return html`<form class="item-form" @submit=${(e: Event) => void this.changePassword(e)}>
+                <p class="muted">Your master password is the one password you have to remember. It logs you in and unlocks your vault. The password itself is never sent to the server, so nobody there can look it up or reset it for you.</p>
+                <p class="muted">Changing it keeps your items and your recovery key as they are. Your other devices are logged out, so log in on them again with the new password.</p>
                 ${this.passwordField('current', 'Current password')}${this.passwordField('password', 'New password', 'new-password')}${this.passwordField('repeat', 'Repeat new password', 'new-password')}
                 ${this.failure('password')}<div class="actions"><op-button type="submit" ?disabled=${this.busy === 'password'}>${this.busy === 'password' ? 'Working...' : 'Change password'}</op-button></div></form>`;
 
-            case 'recovery': return html`<div class="item-form"><p class="muted">If you forget your master password, the recovery key is the only way back in. Making a new one stops the old one from working.</p>
+            case 'recovery': return html`<div class="item-form"><p class="muted">The recovery key is a spare key to your vault, made by OwnPass. If you forget your master password, it lets you choose a new one, and it is the only way back into your account. Lose both and your items cannot be recovered, not even by an administrator.</p>
+                <p class="muted">It is shown only when it is made. Make a new one if you lost it or someone else may have seen it: the old one then stops working. You also need it to change your vault key.</p>
                 ${this.recoveryKey ? html`<op-password large .value=${this.recoveryKey}></op-password>
                     <op-notice variant="info">This is shown once. Print it or keep it somewhere safe, away from this device.</op-notice>
                     <div class="actions"><op-button variant="quiet" @click=${() => void copyText(this.recoveryKey, 'Recovery key')}>Copy</op-button>
@@ -222,10 +225,12 @@ export class OpProfile extends LightElement {
                         ${this.failure('recovery')}<div class="actions"><op-button type="submit" variant="quiet" ?disabled=${this.busy === 'recovery'}>Make a new recovery key</op-button></div></form>`}</div>`;
 
             case 'key': return html`<form class="item-form" @submit=${(e: Event) => void this.rotateKey(e)}>
-                <p class="muted">Change the key that protects your vault if a device was lost or you think it leaked. Your other devices are logged out.</p>
+                <p class="muted">The vault key is what actually encrypts your vault. OwnPass made it when your account was created and uses it for you: you never see or type it. Your master password only unlocks it, so changing your password keeps the same vault key.</p>
+                <p class="muted">You normally never need to change it. Do so if you lost a device, or think someone got hold of the key. Your items stay as they are, and your other devices are logged out, so log in on them again.</p>
+                <p class="muted">A new key cannot take back what someone has already copied. If that may have happened, also change the passwords of the websites concerned.</p>
                 ${this.passwordField('current', 'Current password')}
                 <op-input name="recoveryKey" label="Recovery key" hint="The new vault key is stored under it too, so it keeps working." autocomplete="off" mono required></op-input>
-                <op-checkbox name="full">Also give every item a new key. Use this if someone may have copied your data. It takes longer.</op-checkbox>
+                <op-checkbox name="full">Also give every item of yours a new key and encrypt it again. Choose this if someone may have copied your data. It takes longer.</op-checkbox>
                 ${this.failure('key')}<div class="actions"><op-button type="submit" variant="quiet" ?disabled=${this.busy !== ''}>${this.busy === 'key' ? 'Working...' : 'Change vault key'}</op-button></div></form>`;
 
             case 'totp': return this.renderTotp();

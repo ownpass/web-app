@@ -6,6 +6,10 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 ## [Unreleased]
 
+### Changed
+
+- The master password, recovery key and vault key pages explain what each one is for and what changing it does.
+
 ## [0.3.0] - 2026-12-23
 
 ### Changed
