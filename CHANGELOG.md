@@ -6,6 +6,10 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 ## [Unreleased]
 
+### Added
+
+- The profile page shows which version of the web app you are using.
+
 ## [0.3.1] - 2026-12-23
 
 ### Changed

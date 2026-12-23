@@ -16,6 +16,7 @@ import { LightElement } from '@ownpass/web-core/ui/light';
 import { copyText } from '@ownpass/web-core/ui/clipboard';
 import { downloadJson } from './download';
 import './import';
+import { version } from '../../package.json';
 import { qrModules } from '@ownpass/web-core/vault/barcode';
 import { renderDrawing } from './barcode';
 import { toast } from '@ownpass/web-core/ui/toast';
@@ -207,7 +208,8 @@ export class OpProfile extends LightElement {
             case 'details': return html`<form class="item-form" @submit=${(e: Event) => void this.saveDetails(e)}>
                 <op-input name="name" label="Name" .value=${a.name} required maxlength="100"></op-input>
                 <op-input name="email" type="email" label="E-mail address" hint="This is also the name you log in with." .value=${a.email} required></op-input>
-                ${this.failure('details')}<div class="actions"><op-button type="submit" ?disabled=${this.busy === 'details'}>Save details</op-button></div></form>`;
+                ${this.failure('details')}<div class="actions"><op-button type="submit" ?disabled=${this.busy === 'details'}>Save details</op-button></div>
+                <p class="muted">OwnPass web app ${version}</p></form>`;
 
             case 'password': return html`<form class="item-form" @submit=${(e: Event) => void this.changePassword(e)}>
                 <p class="muted">Your master password is the one password you have to remember. It logs you in and unlocks your vault. The password itself is never sent to the server, so nobody there can look it up or reset it for you.</p>
