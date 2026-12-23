@@ -6,6 +6,8 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
 ### Changed
 
 - The master password, recovery key and vault key pages explain what each one is for and what changing it does.
@@ -55,7 +57,8 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 - The Angular app is replaced with a new web app.
 
-[Unreleased]: https://github.com/ownpass/web-app/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/ownpass/web-app/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/ownpass/web-app/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/ownpass/web-app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ownpass/web-app/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/ownpass/web-app/compare/v0.1.1...v0.1.2
