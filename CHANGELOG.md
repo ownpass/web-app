@@ -6,9 +6,15 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Added
 
 - The profile page shows which version of the web app you are using.
+
+### Fixed
+
+- A very long item name no longer breaks the list of items.
 
 ## [0.3.1] - 2026-12-23
 
@@ -61,7 +67,8 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 - The Angular app is replaced with a new web app.
 
-[Unreleased]: https://github.com/ownpass/web-app/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/ownpass/web-app/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/ownpass/web-app/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/ownpass/web-app/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/ownpass/web-app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ownpass/web-app/compare/v0.1.2...v0.2.0
