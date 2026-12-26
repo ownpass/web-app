@@ -6,6 +6,17 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 ## [Unreleased]
 
+### Added
+
+- You can turn website icons off for your account, on the page with your details.
+
+### Security
+
+- Releases carry a signed build attestation, so you can check that a download was built from this code.
+- The web app sends a strict Content Security Policy and other security headers.
+- Changing the e-mail address and turning on two-factor authentication ask for your password. This needs the matching
+  server release.
+
 ### Fixed
 
 - A long field, such as an SSH key, no longer has large empty spaces around it.

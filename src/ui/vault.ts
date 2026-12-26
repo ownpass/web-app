@@ -62,7 +62,7 @@ export class OpVault extends LitElement {
 
     declare vault: Vault;
     /** Lives as long as this screen, which is gone after locking. */
-    private readonly icons = new SiteIcons(api);
+    private icons = new SiteIcons(api);
     declare sharing: Sharing;
     declare people: { recipients: (Person & { access: 'view' | 'edit' })[]; results: Person[] };
     declare ownFingerprint: string;
@@ -170,7 +170,11 @@ export class OpVault extends LitElement {
         location.hash = next.getAttribute('href')?.slice(1) ?? '';
     }
 
-    private onAccount = (): void => { this.tick++; };
+    private onAccount = (): void => {
+        // Website icons may have been turned on or off.
+        this.icons = new SiteIcons(api);
+        this.tick++;
+    };
 
     private onFocus = (): void => { void this.refresh(); };
 

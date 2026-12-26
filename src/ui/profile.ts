@@ -70,9 +70,17 @@ export class OpProfile extends LightElement {
     private saveDetails(event: Event): Promise<void> {
         const v = formValues(event);
 
+        const form = event.target as HTMLFormElement;
+
         return this.run('details', async () => {
             const oldEmail = this.account.email;
-            const updated = await api.send<Account>('PATCH', '/v1/account', { body: { name: (v.name ?? '').trim(), email: (v.email ?? '').trim() } });
+            const email = (v.email ?? '').trim();
+            // The server asks for the password when the address changes.
+            const moves = email.toLowerCase() !== oldEmail.toLowerCase();
+            if (moves && !v.current) throw new Error('Type your current password to change the e-mail address.');
+            const proof = moves ? { currentAuthKey: await authProof(v.current ?? '') } : {};
+            const updated = await api.send<Account>('PATCH', '/v1/account', { body: { name: (v.name ?? '').trim(), email, websiteIcons: v.icons === 'on', ...proof } });
+            form.reset();
             Object.assign(this.account, updated.body);
             // The device token is kept per e-mail address, and the address is the login name.
             const known = devices.get(oldEmail);
@@ -157,8 +165,10 @@ export class OpProfile extends LightElement {
         });
     }
 
-    private beginTotp(): Promise<void> {
-        return this.run('totp', async () => { this.setup = await api.post('/v1/account/mfa/totp'); });
+    private beginTotp(event: Event): Promise<void> {
+        const v = formValues(event);
+
+        return this.run('totp', async () => { this.setup = await api.post('/v1/account/mfa/totp', { currentAuthKey: await authProof(v.current ?? '') }); });
     }
 
     private confirmTotp(event: Event): Promise<void> {
@@ -208,6 +218,8 @@ export class OpProfile extends LightElement {
             case 'details': return html`<form class="item-form" @submit=${(e: Event) => void this.saveDetails(e)}>
                 <op-input name="name" label="Name" .value=${a.name} required maxlength="100"></op-input>
                 <op-input name="email" type="email" label="E-mail address" hint="This is also the name you log in with." .value=${a.email} required></op-input>
+                <op-input name="current" type="password" label="Current password" hint="Only needed to change the e-mail address." autocomplete="current-password" optional></op-input>
+                <op-checkbox name="icons" ?checked=${(a as { websiteIcons?: boolean }).websiteIcons !== false}>Show website icons. Your server then learns which websites you have logins for.</op-checkbox>
                 ${this.failure('details')}<div class="actions"><op-button type="submit" ?disabled=${this.busy === 'details'}>Save details</op-button></div>
                 <p class="muted">OwnPass web app ${version}</p></form>`;
 
@@ -271,7 +283,9 @@ export class OpProfile extends LightElement {
                 : html`<div class="item-form"><p>On. Logging in asks for a code from your authenticator app.</p>${error}<div class="actions"><op-button variant="quiet" @click=${() => { this.disabling = true; }}>Turn off</op-button></div></div>`;
         }
 
-        return html`<div class="item-form"><p>Off. Only your master password and device are checked.</p>${error}<div class="actions"><op-button variant="quiet" ?disabled=${this.busy === 'totp'} @click=${() => void this.beginTotp()}>Turn on</op-button></div></div>`;
+        return html`<div class="item-form"><p>Off. Only your master password and device are checked.</p>
+            <form class="item-form" @submit=${(e: Event) => void this.beginTotp(e)}>${this.passwordField('current', 'Current password')}
+                ${error}<div class="actions"><op-button type="submit" variant="quiet" ?disabled=${this.busy === 'totp'}>Turn on</op-button></div></form></div>`;
     }
 }
 
