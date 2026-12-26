@@ -6,6 +6,10 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 ## [Unreleased]
 
+### Fixed
+
+- A long field, such as an SSH key, no longer has large empty spaces around it.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added

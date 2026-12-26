@@ -241,11 +241,9 @@ export class OpEmergency extends LightElement {
         const key = `${item.id}:${name}`;
         const visible = !secret || this.shown.includes(key);
 
-        return html`<op-data-row label=${label} ?long=${known?.type === 'textarea'}>
-            <op-copyable label=${`Copy ${label}`} ?mono=${secret} @op-copy=${() => void copyText(value, label)}>${visible ? value : '••••••••'}</op-copyable>
-            ${known?.otp ? html`<op-otp .value=${value}></op-otp>` : nothing}
-            ${secret ? html`<op-button variant="quiet" size="small" @click=${() => { this.shown = visible ? this.shown.filter((k) => k !== key) : [...this.shown, key]; }}>${visible ? 'Hide' : 'Show'}</op-button>` : nothing}
-        </op-data-row>`;
+        return html`<op-data-row label=${label} ?long=${known?.type === 'textarea'}><op-copyable label=${`Copy ${label}`} ?mono=${secret} @op-copy=${() => void copyText(value, label)}>${visible ? value : '••••••••'}</op-copyable>${
+            known?.otp ? html`<op-otp .value=${value}></op-otp>` : nothing}${
+            secret ? html`<op-button variant="quiet" size="small" @click=${() => { this.shown = visible ? this.shown.filter((k) => k !== key) : [...this.shown, key]; }}>${visible ? 'Hide' : 'Show'}</op-button>` : nothing}</op-data-row>`;
     }
 
     private renderVault(): TemplateResult {

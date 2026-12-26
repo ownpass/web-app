@@ -677,8 +677,7 @@ export class OpVault extends LitElement {
 
         return html`<op-data-row label=${f.label} ?long=${f.type === 'textarea'}>${copyable
             ? html`<op-copyable label=${`Copy ${label}`} ?mono=${f.secret === true} ?large=${look === 'secret pass'} @op-copy=${() => void this.copyField(item, f)}>${content}</op-copyable>`
-            : content}
-            ${days <= 30 ? html` <span class="warn ${days < 0 ? '' : 'soon'}">${expiryText(f.label, days)}</span>` : nothing}${menu}</op-data-row>`;
+            : content}${days <= 30 ? html` <span class="warn ${days < 0 ? '' : 'soon'}">${expiryText(f.label, days)}</span>` : nothing}${menu}</op-data-row>`;
     }
 
     private renderNew(): TemplateResult {
