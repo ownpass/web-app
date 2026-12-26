@@ -8,6 +8,8 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 ### Added
 
+- Folders, also inside each other. Put your own and shared items in them, and only you see where.
+- Export keeps folders, and import makes them: from OwnPass files, LastPass folders and Proton Pass vaults.
 - You can turn website icons off for your account, on the page with your details.
 
 ### Security

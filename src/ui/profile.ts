@@ -3,6 +3,7 @@ import { rotateVaultKey, RotationUncertainError } from '@ownpass/web-core/auth/r
 import type { Sharing } from '@ownpass/web-core/vault/sharing';
 import { unlockVault } from '@ownpass/web-core/auth/unlock';
 import { buildExport } from '@ownpass/web-core/vault/export';
+import type { Folders } from '@ownpass/web-core/vault/folders';
 import type { Groups } from '@ownpass/web-core/vault/groups';
 import type { Vault } from '@ownpass/web-core/vault/vault';
 import { passwordChange, newRecoveryKey } from '@ownpass/web-core/crypto/keys';
@@ -38,6 +39,7 @@ export class OpProfile extends LightElement {
     /** Set by the vault screen, which also reloads the records after a rotation. */
     declare sharing: Sharing;
     declare vault: Vault;
+    declare folders: Folders;
     declare groups: Groups;
     onRotated: () => void = () => {};
     onImported: () => void = () => {};
@@ -155,9 +157,10 @@ export class OpProfile extends LightElement {
             proven.vaultKey.fill(0);
             proven.secretKey.fill(0);
             await this.vault.sync();
+            await this.folders.load();
             // A vault that locked meanwhile is empty, and nobody is there to receive the file.
             if (state.unlocked !== session) return;
-            const { file, complete } = buildExport(this.vault);
+            const { file, complete } = buildExport(this.vault, this.folders);
             downloadJson(`ownpass-export-${file.exportedAt.slice(0, 10)}.json`, file);
             form.reset();
             if (!complete) this.errors = { ...this.errors, export: 'The file was made, but it is not complete: some items could not be read or are held back because a key changed.' };
@@ -249,7 +252,7 @@ export class OpProfile extends LightElement {
 
             case 'totp': return this.renderTotp();
 
-            case 'import': return html`<op-import .vault=${this.vault} .onImported=${() => this.onImported()}></op-import>`;
+            case 'import': return html`<op-import .vault=${this.vault} .folders=${this.folders} .onImported=${() => this.onImported()}></op-import>`;
 
             case 'export': return html`<form class="item-form" @submit=${(e: Event) => void this.exportData(e)}>
                 <p class="muted">Download your items, including those shared with you, as a JSON file.</p>

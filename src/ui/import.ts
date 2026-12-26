@@ -3,6 +3,7 @@ import { MAX_FILE_BYTES, readImportFile } from '@ownpass/web-core/vault/import/r
 import { planImport, runImport, type ImportPlan, type ImportResult } from '@ownpass/web-core/vault/import/run';
 import { count, type ImportFile } from '@ownpass/web-core/vault/import/types';
 import { typeById } from '@ownpass/web-core/vault/itemTypes';
+import type { Folders } from '@ownpass/web-core/vault/folders';
 import type { Vault } from '@ownpass/web-core/vault/vault';
 import { errorText } from '@ownpass/web-core/ui/common';
 import { state } from '@ownpass/web-core/ui/context';
@@ -27,6 +28,7 @@ export class OpImport extends LightElement {
     };
 
     declare vault: Vault;
+    declare folders: Folders;
     declare file: ImportFile | null;
     declare filename: string;
     declare plan: ImportPlan | null;
@@ -60,6 +62,7 @@ export class OpImport extends LightElement {
             const file = await readImportFile(new Uint8Array(await chosen.arrayBuffer()));
             // Compare with what is on the server now, not with what was there when this device last looked.
             await this.vault.sync();
+            await this.folders.load();
             this.plan = planImport(file.items, this.vault.items.values());
             this.file = file;
             this.filename = chosen.name;
@@ -78,6 +81,7 @@ export class OpImport extends LightElement {
             this.result = await runImport(this.vault, this.plan.add, {
                 unlocked: () => session !== null && state.unlocked === session,
                 onProgress: (done) => { this.done = done; },
+                folders: this.folders.available ? this.folders : undefined,
             });
             this.onImported();
         } finally {
@@ -134,6 +138,7 @@ export class OpImport extends LightElement {
                 ${complete ? 'Everything is encrypted and in your vault.' : 'Choose the same file again to add what is missing. Items already imported are skipped.'}
                 <op-button slot="action" href="#/items">Show items</op-button><op-button slot="action" variant="quiet" @click=${() => this.reset()}>Import another file</op-button></op-outcome>
             ${result.failed.length ? html`<op-notice variant="error">Not saved: ${result.failed.map((f) => f.name).join(', ')}. ${errorText(result.failed[0]?.error)}</op-notice>` : nothing}
+            ${result.unfiled ? html`<op-notice variant="warning">Some items could not be put in their folders. You can move them from the item page.</op-notice>` : nothing}
             ${result.remaining ? html`<op-notice variant="error">The import stopped with ${count(result.remaining, 'item')} still to do.</op-notice>` : nothing}
             <op-notice variant="warning"><strong>Delete the file you imported.</strong> It holds your passwords in readable form.</op-notice></div>`;
     }

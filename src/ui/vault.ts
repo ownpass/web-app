@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { ApiError } from '@ownpass/web-core/api/client';
 import { daysUntil, expiryText, strength } from '@ownpass/web-core/vault/display';
 import { safeUrl, typeById, type ItemField, type ItemType } from '@ownpass/web-core/vault/itemTypes';
@@ -9,6 +10,7 @@ import { matchType, POPULAR } from '@ownpass/web-core/vault/typeHints';
 import { siteIcon } from '@ownpass/web-core/ui/siteIcon';
 import { typeIcon } from '@ownpass/web-core/ui/typeIcons';
 import { SiteIcons } from '@ownpass/web-core/vault/icons';
+import type { Folders } from '@ownpass/web-core/vault/folders';
 import type { GroupMeta, Groups, Pending, ReconcileReport } from '@ownpass/web-core/vault/groups';
 import { PinChangedError, fingerprintOf, type PinState } from '@ownpass/web-core/vault/pins';
 import type { Person, Sharing } from '@ownpass/web-core/vault/sharing';
@@ -34,8 +36,12 @@ import { longDate } from '@ownpass/web-core/ui/common';
 import type { Emergency, Grant } from '@ownpass/web-core/vault/emergency';
 import './profile';
 import './types';
+import './folder';
+import { folderIcon, folderOptions } from './folder';
 
 const SHARED = '@shared';
+/** A filter for one folder is this followed by its id. No item type has an @ in its id. */
+const FOLDER = '@folder:';
 const dots = '\u2022'.repeat(10);
 const stateText: Record<PinState, string> = {
     new: 'New key',
@@ -46,7 +52,7 @@ const stateText: Record<PinState, string> = {
 
 
 interface Route {
-    page: 'items' | 'new' | 'edit' | 'share' | 'profile' | 'devices' | 'applications' | 'accounts' | 'invite' | 'types' | 'generator' | 'groups' | 'emergency';
+    page: 'items' | 'new' | 'edit' | 'share' | 'profile' | 'devices' | 'applications' | 'accounts' | 'invite' | 'types' | 'generator' | 'groups' | 'emergency' | 'folder';
     id?: string;
     extra?: string;
 }
@@ -57,7 +63,7 @@ export class OpVault extends LitElement {
         vault: { attribute: false }, sharing: { attribute: false }, people: { state: true }, ownFingerprint: { state: true }, blockedView: { state: true }, shareQuery: { state: true }, tick: { state: true }, route: { state: true }, filter: { state: true }, search: { state: true },
         revealed: { state: true }, notices: { state: true }, busy: { state: true }, formError: { state: true }, typeSearch: { state: true },
         groups: { attribute: false }, itemMeta: { state: true }, pending: { state: true },
-        emergency: { attribute: false }, requests: { state: true },
+        emergency: { attribute: false }, requests: { state: true }, folders: { attribute: false },
     };
 
     declare vault: Vault;
@@ -79,6 +85,7 @@ export class OpVault extends LitElement {
     declare typeSearch: string;
     declare groups: Groups;
     declare emergency: Emergency;
+    declare folders: Folders;
     /** Contacts who asked for access to this vault, or have it. */
     declare requests: Grant[];
     /** The groups of the item on screen, once decrypted. */
@@ -185,7 +192,7 @@ export class OpVault extends LitElement {
 
     private onHash = (): void => {
         const [page, id, extra] = location.hash.replace(/^#\//, '').split('?')[0]?.split('/') ?? [];
-        const known = ['new', 'edit', 'share', 'profile', 'devices', 'applications', 'accounts', 'invite', 'types', 'generator', 'groups', 'emergency'];
+        const known = ['new', 'edit', 'share', 'profile', 'devices', 'applications', 'accounts', 'invite', 'types', 'generator', 'groups', 'emergency', 'folder'];
         const admin = ['applications', 'accounts', 'invite', 'types'];
         const allowed = page !== undefined && known.includes(page) && (this.vault.isAdmin || !admin.includes(page));
         this.route = allowed ? { page: page as Route['page'], id, extra } : { page: 'items', id };
@@ -212,6 +219,7 @@ export class OpVault extends LitElement {
         } catch (e) {
             if (!(e instanceof ApiError)) this.notices = ['Could not reach the server. What you see may be out of date.'];
         }
+        await this.folders.load().catch(() => undefined);
         void this.updateBlocked();
         this.onEmergency();
         await this.reconcile();
@@ -345,7 +353,31 @@ export class OpVault extends LitElement {
 
     protected willUpdate(): void {
         // The last item of the filtered type is gone: the type left the sidebar, so show everything again.
-        if (this.filter && this.filter !== SHARED && !this.usedTypes().some((t) => t.id === this.filter)) this.filter = '';
+        if (this.folderId !== null) {
+            if (!this.folders.get(this.folderId)) this.filter = '';
+        } else if (this.filter && this.filter !== SHARED && !this.usedTypes().some((t) => t.id === this.filter)) this.filter = '';
+    }
+
+    /** The folder on screen, null when the list is not one folder. */
+    private get folderId(): string | null {
+        return this.filter.startsWith(FOLDER) ? this.filter.slice(FOLDER.length) : null;
+    }
+
+    private openFolder(id: string | null): void {
+        this.filter = id === null ? '' : FOLDER + id;
+        this.revealed = '';
+    }
+
+    private async move(item: Item, folder: string | null): Promise<void> {
+        try {
+            await this.folders.place(item.id, folder);
+            // The list follows the item, so it does not drop out of view.
+            if (this.folderId !== null) this.openFolder(folder);
+            toast(folder === null ? 'Item moved out of its folder' : `Item moved to ${this.folders.get(folder)?.name ?? 'the folder'}`);
+        } catch (e) {
+            toast(e instanceof Error ? e.message : 'Could not move the item');
+        }
+        this.tick++;
     }
 
     private typeOf(item: Item): ItemType {
@@ -369,8 +401,12 @@ export class OpVault extends LitElement {
     private visibleItems(): Item[] {
         const words = this.search.toLowerCase().split(/\s+/).filter(Boolean);
 
+        const folder = this.folderId;
+
         return [...this.vault.items.values()].filter((item) => {
-            if (this.filter === SHARED ? this.mine(item) : this.filter && item.type !== this.filter) return false;
+            if (folder !== null) {
+                if (this.folders.folderOf(item.id) !== folder) return false;
+            } else if (this.filter === SHARED ? this.mine(item) : this.filter && item.type !== this.filter) return false;
             // Only names and the line under them are searched, never a secret.
             const text = `${item.name} ${this.subtitle(item)} ${this.typeOf(item).label}`.toLowerCase();
 
@@ -421,6 +457,8 @@ export class OpVault extends LitElement {
 
             return;
         }
+        // Tidying only: a place left behind for an item that is gone does no harm.
+        if (this.folders.folderOf(item.id) !== null) void this.folders.place(item.id, null).catch(() => undefined);
         toast(owner ? 'Item deleted' : 'Item removed');
         location.hash = '#/items';
         this.tick++;
@@ -450,6 +488,9 @@ export class OpVault extends LitElement {
             }
         };
 
+        const chosenFolder = String(data.get('folder') ?? 'root');
+        const folder = chosenFolder === 'root' ? null : chosenFolder;
+
         this.busy = true;
         this.formError = '';
         try {
@@ -461,9 +502,11 @@ export class OpVault extends LitElement {
                 location.hash = `#/items/${result.item.id}`;
             } else {
                 const made = await this.vault.create(type.id, name, Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== '')));
-                this.filter = this.filter && this.filter !== type.id ? '' : this.filter;
+                if (this.folderId !== null) this.openFolder(folder);
+                else if (this.filter !== type.id) this.filter = '';
                 await assign(made.id);
-                toast('Item saved');
+                const filed = folder === null || await this.folders.place(made.id, folder).then(() => true, () => false);
+                toast(filed ? 'Item saved' : 'The item is saved, but it could not be put in the folder.');
                 location.hash = `#/items/${made.id}`;
             }
         } catch (e) {
@@ -506,7 +549,9 @@ export class OpVault extends LitElement {
             case 'share': return this.renderShare();
             case 'new': return this.renderNew();
             case 'edit': return this.renderEdit();
-            case 'profile': return html`<op-profile .section=${this.route.id ?? 'details'} .vault=${this.vault} .groups=${this.groups} .sharing=${this.sharing} .onRotated=${() => void this.refresh()} .onImported=${() => this.requestUpdate()} .onLock=${() => this.onLock()}></op-profile>`;
+            case 'profile': return html`<op-profile .section=${this.route.id ?? 'details'} .vault=${this.vault} .groups=${this.groups} .folders=${this.folders} .sharing=${this.sharing} .onRotated=${() => void this.refresh()} .onImported=${() => this.requestUpdate()} .onLock=${() => this.onLock()}></op-profile>`;
+            case 'folder': return html`<op-folder .folders=${this.folders} .folderId=${this.route.id ?? ''} .parentId=${this.route.extra ?? null}
+                .onDone=${(id: string | null) => { this.openFolder(id); this.tick++; location.hash = '#/items'; }}></op-folder>`;
             case 'devices': return html`<op-devices></op-devices>`;
             case 'generator': return html`<op-generator></op-generator>`;
             case 'groups': return html`<op-groups .groups=${this.groups} .sharing=${this.sharing} .vault=${this.vault} .groupId=${this.route.id ?? ''} .onChanged=${(r: ReconcileReport) => this.applyReport(r)}></op-groups>`;
@@ -530,6 +575,10 @@ export class OpVault extends LitElement {
 
         return html`${account ? html`<op-nav-link slot="nav" desktop-only href="#/items">\u2190 Back to items</op-nav-link>${this.renderAccountLinks(account)}`
                 : html`${entry('', 'All items', items.length)}${entry(SHARED, 'Shared with me', items.filter((i) => i.ownerId !== me).length)}
+                    ${this.folders.tree().length ? html`<op-nav-heading slot="nav" desktop-only>Folders</op-nav-heading>
+                        ${this.folders.tree().map((f) => html`<op-nav-link slot="nav" desktop-only href="#/items" style=${`padding-left: ${f.depth * 14}px`} ?current=${this.route.page === 'items' && this.folderId === f.id}
+                            @click=${() => this.openFolder(f.id)}>${f.name}<small slot="end">${items.filter((i) => this.folders.folderOf(i.id) === f.id).length}</small></op-nav-link>`)}
+                        ${this.usedTypes().length ? html`<op-nav-heading slot="nav" desktop-only>Types</op-nav-heading>` : nothing}` : nothing}
                     ${this.usedTypes().map((t) => entry(t.id, t.plural ?? t.label, items.filter((i) => i.type === t.id).length))}`}
             <div slot="nav" class="who-area">
             <button type="button" class="who" popovertarget="account"><span class="avatar" aria-hidden="true">${name.charAt(0)}</span><span>${name}</span></button>
@@ -555,16 +604,37 @@ export class OpVault extends LitElement {
     private renderItems(): TemplateResult {
         const found = this.visibleItems();
         const selected = this.route.id ? this.vault.items.get(this.route.id) : undefined;
-        const typeOptions = [{ value: '', label: 'All items' }, { value: SHARED, label: 'Shared with me' }, ...this.usedTypes().map((t) => ({ value: t.id, label: t.label }))];
-        const none = this.search ? 'No item matches your search.' : this.vault.items.size === 0 ? 'No items yet.' : this.filter === SHARED ? 'Nobody has shared an item with you yet.' : 'No items of this type.';
+        const folder = this.folderId;
+        const typeOptions = [{ value: '', label: 'All items' }, { value: SHARED, label: 'Shared with me' },
+            ...this.folders.tree().map((f) => ({ value: FOLDER + f.id, label: `Folder: ${this.folders.path(f.id).map((p) => p.name).join(' / ')}` })),
+            ...this.usedTypes().map((t) => ({ value: t.id, label: t.label }))];
+        const subfolders = folder === null ? [] : this.folders.children(folder);
+        const none = this.search ? 'No item matches your search.' : folder !== null ? 'No items in this folder.' : this.vault.items.size === 0 ? 'No items yet.' : this.filter === SHARED ? 'Nobody has shared an item with you yet.' : 'No items of this type.';
 
         return html`<op-split-view ?open=${selected !== undefined}>
             <div slot="list" class="side">
-                <op-select class="type-filter" label="Show item type" .options=${typeOptions} .value=${this.filter} @op-change=${(e: CustomEvent<{ value: string }>) => { this.filter = e.detail.value; }}></op-select>
-                <div class="list">${found.length ? found.map((item) => this.renderListItem(item, item === selected)) : html`<op-empty>${none}</op-empty>`}</div></div>
+                <op-select class="type-filter" label="Show" .options=${typeOptions} .value=${this.filter} @op-change=${(e: CustomEvent<{ value: string }>) => { this.filter = e.detail.value; }}></op-select>
+                ${this.folders.available ? this.renderFolderBar() : nothing}
+                <div class="list">${subfolders.map((f) => html`<op-entry-card entryId=${f.id} heading=${f.name} detail="Folder" @op-select=${() => this.openFolder(f.id)}><span slot="icon">${folderIcon}</span></op-entry-card>`)}
+                    ${found.length ? found.map((item) => this.renderListItem(item, item === selected)) : subfolders.length ? nothing : html`<op-empty>${none}</op-empty>`}</div></div>
             <div slot="detail">${selected ? this.renderDetail(selected) : this.vault.items.size
                 ? html`<op-empty>Choose an item.</op-empty>`
                 : html`<op-empty heading="You have no items yet.">Add your first login, card or note.<op-button slot="action" href="#/new">Add item</op-button></op-empty>`}</div></op-split-view>`;
+    }
+
+    /** Above the list: where you are, and what can be done with folders from there. */
+    private renderFolderBar(): TemplateResult | typeof nothing {
+        const folder = this.folderId;
+        if (folder === null) {
+            return this.filter ? nothing : html`<div class="folder-bar"><op-button variant="subtle" size="small" href="#/folder/new">New folder</op-button></div>`;
+        }
+        const path = this.folders.path(folder);
+
+        return html`<div class="folder-bar">
+            <nav aria-label="Folder path"><button type="button" @click=${() => this.openFolder(null)}>All items</button>${path.map((f, i) => html` / ${i === path.length - 1
+                ? html`<strong>${f.name}</strong>` : html`<button type="button" @click=${() => this.openFolder(f.id)}>${f.name}</button>`}`)}</nav>
+            <op-button variant="subtle" size="small" href=${`#/folder/new/${folder}`}>New folder</op-button>
+            <op-button variant="subtle" size="small" href=${`#/folder/${folder}`}>Edit folder</op-button></div>`;
     }
 
     private renderListItem(item: Item, current: boolean): TemplateResult {
@@ -593,6 +663,8 @@ export class OpVault extends LitElement {
                 // Logins used to hold a one-time code. A saved one is still a setup key, not plain text.
                 ? { name, label: 'One-time code', secret: true, otp: true } : { name, label: name }))}</div>
             <section class="meta" aria-label="About this item"><h3>About this item</h3><dl>
+                ${this.folders.tree().length ? html`<div><dt>Folder</dt><dd><op-select hide-label label="Folder" .options=${folderOptions(this.folders)} .value=${live(this.folders.folderOf(item.id) ?? 'root')}
+                    @op-change=${(e: CustomEvent<{ value: string }>) => void this.move(item, e.detail.value === 'root' ? null : e.detail.value)}></op-select></dd></div>` : nothing}
                 ${this.mine(item)
                     ? html`<div><dt>Shared with</dt><dd>${item.shares.length ? item.shares.map((sh) => html`${this.sharing.nameOf(sh.recipientId) ?? 'Someone'} <span class="muted">${sh.access === 'edit' ? 'can edit' : 'can view'}</span><br>`) : html`<span class="muted">Only you</span>`}</dd>
                         <dd class="act"><a class="btn quiet" href=${`#/share/${item.id}`}>${item.shares.length ? 'Change' : 'Share'}</a></dd></div>
@@ -745,6 +817,7 @@ export class OpVault extends LitElement {
                 ${item ? nothing : html`<div class="kind"><span>Type</span><op-badge>${type.label}</op-badge> <a href="#/new">Change</a></div>`}
                 <op-input name="title" label="Name" required maxlength="200" .value=${item?.name ?? ''}></op-input>
                 ${type.fields.map((f) => itemInput(f, values[f.name] ?? ''))}
+                ${!item && this.folders.tree().length ? html`<op-select name="folder" label="Folder" .options=${folderOptions(this.folders)} .value=${this.folderId ?? 'root'}></op-select>` : nothing}
                 ${this.renderGroupChoice(item)}
                 ${this.formError ? html`<op-notice variant="error">${this.formError}</op-notice>` : nothing}
                 <div class="actions"><op-button variant="quiet" href=${item ? `#/items/${item.id}` : '#/items'}>Cancel</op-button><op-button type="submit" ?disabled=${this.busy}>${this.busy ? 'Saving...' : 'Save item'}</op-button></div>
