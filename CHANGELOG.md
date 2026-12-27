@@ -6,6 +6,8 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### Added
 
 - Folders, also inside each other. Put your own and shared items in them, and only you see where.
@@ -84,7 +86,8 @@ All notable changes to the OwnPass web app are listed here. The format is based 
 
 - The Angular app is replaced with a new web app.
 
-[Unreleased]: https://github.com/ownpass/web-app/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/ownpass/web-app/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/ownpass/web-app/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ownpass/web-app/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/ownpass/web-app/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/ownpass/web-app/compare/v0.2.0...v0.3.0
